@@ -1,6 +1,6 @@
 # Disk Alerts and Automatic Clean-up for CI Runners and Servers
 
-A DevOps lab project to monitor disk usage, send alerts before filesystems become full, and safely automate cleanup on CI runners.
+A DevOps lab project to monitor disk usage, send alerts before filesystems become full, and safely automate cleanup on CI runners and servers.
 
 ## Project Objectives
 
@@ -21,14 +21,50 @@ A DevOps lab project to monitor disk usage, send alerts before filesystems becom
 
 All machines are personal VMware lab VMs.
 
-## Monitoring Stack
+---
+
+## Week 1 – Disk Inventory and Baseline
+
+### Objectives
+- Set up the lab environment.
+- Identify disk usage on the CI Runner and Nomad Client.
+- Inspect directories consuming filesystem space.
+- Identify safe cleanup opportunities.
+
+### Implementation
+- Prepared the Ubuntu lab VMs.
+- Collected filesystem usage information using Linux commands.
+- Inspected directory-level disk consumption.
+- Documented cleanup opportunities and safety considerations.
+
+### Documentation
+
+See [Week 1 Disk Inventory](docs/disk-inventory.md) for measured disk usage, directory breakdowns and cleanup safety decisions.
+
+---
+
+## Week 2 – Prometheus Monitoring and Disk Alerts
+
+### Objectives
+- Monitor filesystem metrics from the CI Runner.
+- Configure Prometheus to collect disk metrics.
+- Create disk usage and prediction alert rules.
+- Test the notification pipeline.
+
+### Implementation
+- Installed Node Exporter on the CI Runner VM.
+- Configured Prometheus to scrape Node Exporter metrics on port 9100.
+- Created Prometheus alert rules for disk usage.
+- Configured Alertmanager to route notifications to Mattermost.
+
+### Monitoring Stack
 
 - Prometheus — collects and evaluates metrics.
 - Node Exporter — exposes Linux filesystem metrics.
 - Alertmanager — handles and routes alerts.
 - Mattermost — receives alert notifications.
 
-## Disk Alert Rules
+### Disk Alert Rules
 
 | Alert | Condition |
 |---|---|
@@ -40,40 +76,49 @@ The Prometheus rule file is:
 
 `prometheus/alerts/disk-alerts.yml`
 
-Rules have been validated using `promtool check rules`.
+### Validation and Testing
+- Validated the alert rules using `promtool check rules`.
+- Successfully tested a synthetic notification through Alertmanager.
+- Confirmed delivery to the Mattermost `devops-alerts` channel.
 
-## Disk Inventory
+**Current limitation:** A real disk threshold-crossing demonstration is still pending. The synthetic notification test does not represent a real disk alert.
 
-Week 1 inventory covers both the CI Runner and Nomad Client.
+---
 
-See [Week 1 Disk Inventory](docs/disk-inventory.md) for measured disk usage, directory breakdowns and cleanup safety decisions.
+## Week 3 – Automated Docker Cleanup
 
-## Alert Notification Test
+### Objectives
+- Automate cleanup of unnecessary Docker resources.
+- Prevent overlapping cleanup executions.
+- Preserve Docker volumes and active workloads.
+- Schedule cleanup using systemd.
 
-A synthetic test notification was successfully delivered to the Mattermost `devops-alerts` channel through Alertmanager.
+### Implementation
 
-The actual disk alerts remain inactive while disk usage is below the configured thresholds. A real disk threshold-crossing demonstration is still pending.
-
-## Automated Docker Cleanup
-
-The cleanup automation runs on the CI Runner VM.
+Created the following files:
 
 - Script: `scripts/ci-docker-cleanup.sh`
 - Systemd service: `systemd/ci-docker-cleanup.service`
 - Systemd timer: `systemd/ci-docker-cleanup.timer`
-- Schedule: Daily at 03:30, with up to 15 minutes randomized delay.
-- Retention: 168 hours (7 days).
 
-The script removes:
-- Docker build cache older than 7 days.
-- Unused Docker images older than 7 days.
+### Cleanup Policy
 
-Safety controls:
+| Setting | Configuration |
+|---|---|
+| Schedule | Daily at 03:30 |
+| Randomized delay | Up to 15 minutes |
+| Retention period | 168 hours (7 days) |
+| Build cache | Remove cache older than 7 days |
+| Docker images | Remove unused images older than 7 days |
+
+### Safety Controls
+
 - Docker volumes are never targeted.
 - Active containers and their required images are preserved.
 - A file lock prevents overlapping cleanup executions.
 - Cleanup output is logged to `/var/log/ci-docker-cleanup.log`.
 - The script exits with an error if the Docker daemon is unavailable.
+- The script uses targeted Docker prune commands instead of `docker system prune`.
 
 ### Deployment on the CI Runner
 
@@ -83,13 +128,12 @@ Install the files at the following locations:
 - `systemd/ci-docker-cleanup.service` → `/etc/systemd/system/ci-docker-cleanup.service`
 - `systemd/ci-docker-cleanup.timer` → `/etc/systemd/system/ci-docker-cleanup.timer`
 
-Then run:
+Run the following commands on the CI Runner VM:
 
 ```bash
 sudo chmod 750 /usr/local/sbin/ci-docker-cleanup.sh
 sudo systemctl daemon-reload
 sudo systemctl enable --now ci-docker-cleanup.timer
-
 ```
 
 Verify the schedule:
@@ -98,7 +142,7 @@ Verify the schedule:
 systemctl list-timers --all | grep ci-docker-cleanup
 ```
 
-Run a manual test on the CI Runner VM:
+Run a manual test:
 
 ```bash
 sudo systemctl start ci-docker-cleanup.service
@@ -122,22 +166,22 @@ The cleanup script was executed manually and through the systemd service on the 
 
 A Docker volume named `cleanup-safety-test` was created before running the cleanup service. It remained present after cleanup.
 
-The test reclaimed 0B because no eligible old build cache or unused images were available. Disk usage remained at 39%.
+The test reclaimed **0B** because no eligible old build cache or unused images were available. Disk usage remained at 39%.
 
-## Project Progress
+---
 
-- [x] Lab VM setup.
-- [x] CI Runner Node Exporter installation.
-- [x] Prometheus scraping of CI Runner metrics.
-- [x] 80% warning, 90% critical and 24-hour prediction rules.
-- [x] Prometheus rule validation.
-- [x] Mattermost notification pipeline test.
-- [x] Week 1 disk inventory for both VMs.
-- [x] Scheduled Docker cleanup implementation.
-- [x] Cleanup test proving volumes are preserved.
-- [ ] Disk alert break/fix demonstration.
-- [ ] Final runbook and reproducible setup instructions.
-- [ ] Pull request and final project review.
+## Overall Project Progress
+
+| Deliverable | Status |
+|---|---|
+| Week 1 – Disk inventory | Completed |
+| Week 2 – Prometheus monitoring and alert rules | Completed |
+| Week 2 – Synthetic Mattermost notification test | Completed |
+| Week 3 – Scheduled Docker cleanup | Completed |
+| Week 3 – Volume preservation test | Completed |
+| Real disk alert break/fix demonstration | Pending |
+| Final runbook and reproducible setup instructions | Pending |
+| Pull request and final project review | Pending |
 
 ## Repository Structure
 
