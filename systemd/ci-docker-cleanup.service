@@ -1,0 +1,8 @@
+[Unit]
+Description=Safe Docker cleanup for CI runner
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ci-docker-cleanup.sh

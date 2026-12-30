@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Docker cleanup timer for CI runner
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=15m
+Unit=ci-docker-cleanup.service
+
+[Install]
+WantedBy=timers.target
