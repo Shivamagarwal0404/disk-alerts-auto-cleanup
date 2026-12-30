@@ -1,0 +1,72 @@
+groups:
+  - name: disk-space-alerts
+    rules:
+      - alert: DiskSpaceWarning
+        expr: |
+          100 * (
+            1 - (
+              node_filesystem_avail_bytes{
+                job="ci-runner",
+                mountpoint="/",
+                fstype!~"tmpfs|fuse.*",
+                device_error=""
+              }
+              /
+              node_filesystem_size_bytes{
+                job="ci-runner",
+                mountpoint="/",
+                fstype!~"tmpfs|fuse.*",
+                device_error=""
+              }
+            )
+          ) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CI Runner disk usage above 80%"
+          description: "Root filesystem disk usage is above 80%."
+
+      - alert: DiskSpaceCritical
+        expr: |
+          100 * (
+            1 - (
+              node_filesystem_avail_bytes{
+                job="ci-runner",
+                mountpoint="/",
+                fstype!~"tmpfs|fuse.*",
+                device_error=""
+              }
+              /
+              node_filesystem_size_bytes{
+                job="ci-runner",
+                mountpoint="/",
+                fstype!~"tmpfs|fuse.*",
+                device_error=""
+              }
+            )
+          ) > 90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CI Runner disk usage above 90%"
+          description: "Root filesystem disk usage is above 90%."
+
+      - alert: DiskSpacePredictedFull
+        expr: |
+          predict_linear(
+            node_filesystem_avail_bytes{
+              job="ci-runner",
+              mountpoint="/",
+              fstype!~"tmpfs|fuse.*",
+              device_error=""
+            }[6h],
+            24 * 60 * 60
+          ) < 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CI Runner disk predicted to become full"
+          description: "Based on the last 6 hours of data, the root filesystem is predicted to run out of space within 24 hours."
